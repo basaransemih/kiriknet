@@ -1,0 +1,12 @@
+import type { CardTheme, MistakeEntry } from '$lib/types/mistake';
+const W=1080,H=1350;
+function wrap(ctx:CanvasRenderingContext2D,text:string,max:number):string[]{const words=text.split(/\s+/);const lines:string[]=[];let line='';for(const word of words){const next=line?`${line} ${word}`:word;if(ctx.measureText(next).width>max&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;}
+export async function renderCard(entry:MistakeEntry,theme:CardTheme='dark'):Promise<Blob>{
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas kullanılamıyor');
+ const bg=theme==='dark'?'#111116':'#fff';const fg=theme==='dark'?'#f8f7fb':'#17171b';const muted=theme==='dark'?'#aaa7b4':'#64616d';const accent=theme==='print'?'#111':theme==='dark'?'#a78bfa':'#6d45d9';ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);if(theme==='dark'){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#201b31');g.addColorStop(1,'#111116');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+ ctx.fillStyle=accent;ctx.beginPath();ctx.roundRect(72,62,150,62,22);ctx.fill();ctx.fillStyle=theme==='dark'?'#fff':'#fff';ctx.font='bold 30px Arial';ctx.fillText(entry.exam,108,103);ctx.fillStyle=fg;ctx.font='bold 52px Arial';ctx.fillText(entry.subject,72,205);ctx.fillStyle=muted;ctx.font='28px Arial';ctx.fillText(entry.topic,72,252);ctx.fillText(`${entry.source||'Kaynak belirtilmedi'}  •  ${entry.date}`,72,305);
+ let y=350;if(entry.image){try{const img=new Image();img.src=entry.image;await img.decode();const scale=Math.min(936/img.width,450/img.height);const iw=img.width*scale,ih=img.height*scale;ctx.save();ctx.beginPath();ctx.roundRect(72,y,936,450,22);ctx.clip();ctx.drawImage(img,72+(936-iw)/2,y+(450-ih)/2,iw,ih);ctx.restore();y+=485;}catch{}}
+ ctx.fillStyle=accent;ctx.beginPath();ctx.roundRect(72,y,300,54,18);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 24px Arial';ctx.fillText(entry.reason,94,y+36);y+=95;ctx.fillStyle=fg;ctx.font='bold 30px Arial';ctx.fillText('ÇÖZÜM NOTU',72,y);y+=52;ctx.font='28px Arial';for(const line of wrap(ctx,entry.note||'Not eklenmedi.',936)){ctx.fillText(line,72,y);y+=42;if(y>1220)break;}ctx.fillStyle=muted;ctx.font='22px Arial';ctx.fillText('KırıkNet  •  @basaransemih',72,1300);
+ return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('PNG üretilemedi')),'image/png'));
+}
+export async function renderCardUrl(entry:MistakeEntry,theme:CardTheme='dark'){return URL.createObjectURL(await renderCard(entry,theme));}

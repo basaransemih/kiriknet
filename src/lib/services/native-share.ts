@@ -1,0 +1,8 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem,Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+import type { MistakeEntry,CardTheme } from '$lib/types/mistake';
+import { renderCard } from './card-renderer';
+export async function saveOrShare(entry:MistakeEntry,theme:CardTheme,share=true){const blob=await renderCard(entry,theme);const name=`kiriknet-${entry.id}.png`;if(Capacitor.isNativePlatform()){const base64=await blobToBase64(blob);const saved=await Filesystem.writeFile({path:name,data:base64,directory:Directory.Cache});if(share)await Share.share({title:'KırıkNet kartı',url:saved.uri,dialogTitle:'Kartı paylaş'});else await Share.share({title:'PNG kartını kaydet',url:saved.uri});return;}const url=URL.createObjectURL(blob);if(share&&navigator.share&&navigator.canShare?.({files:[new File([blob],name,{type:'image/png'})]})){await navigator.share({files:[new File([blob],name,{type:'image/png'})],title:'KırıkNet kartı'});}else{const a=document.createElement('a');a.href=url;a.download=name;a.click();}setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function blobToBase64(blob:Blob){return new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});}
+export async function copyCard(entry:MistakeEntry,theme:CardTheme){const blob=await renderCard(entry,theme);if(!navigator.clipboard||!('write' in navigator.clipboard))throw new Error('Pano kopyalama desteklenmiyor');await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
